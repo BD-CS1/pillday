@@ -4,9 +4,71 @@ function openDb(){return new Promise((ok,no)=>{
  dbreq.onupgradeneeded=()=>dbreq.result.createObjectStore('local')
  dbreq.onsuccess=()=>ok(dbreq.result);dbreq.onerror=()=>no(dbreq.error)
 })}
+// The demo is an in-memory sample. Only its visibility and a return member are stored.
+function demoReturn(data=store){
+ return data.people.find(p=>p.id===data.demoReturnId)||data.people[0]
+}
+function normalizeMembers(data){
+ if(!data.people.length){
+  data.active='demo'
+  data.prefs.hideDemo=false
+ }else{
+  data.prefs.demoChoiceOffered=true
+  if(!data.people.some(p=>p.id===data.active)&&(data.active!=='demo'||data.prefs.hideDemo===true))
+   data.active=demoReturn(data).id
+ }
+ if(data.active!=='demo'||!data.people.some(p=>p.id===data.demoReturnId))delete data.demoReturnId
+ return data
+}
+function addPersonal(person){
+ const first=!store.people.length&&!store.prefs.demoChoiceOffered
+ store.people.push(person)
+ store.active=person.id
+ store.prefs.demoChoiceOffered=true
+ return first
+}
+function askAboutDemo(){
+ modal('個人藥盒已建立',`<div class="stack pd-sheet">
+  <div class="row tint">${ic('CircleCheck',24)}<div class="grow">已切換至「${esc(profile.name)}」的個人藥盒。</div></div>
+  <h3>要隱藏小晴的示範藥盒嗎？</h3>
+  <p>隱藏後，家庭成員清單只會顯示個人藥盒。日後可以在「設定與資料備份 → 示範藥盒管理」復原。</p>
+  ${button('hidedemo',ic('EyeOff',20)+'隱藏示範藥盒','primary full')}
+  ${button('close',ic('Eye',20)+'保留示範藥盒','sub full')}
+ </div>`,'compact')
+}
+function manageDemo(){
+ const hidden=store.prefs.hideDemo===true,person=demoReturn()
+ const hint=!person?'請先建立個人藥盒，再選擇是否隱藏小晴。':hidden?'復原後，小晴會重新出現在「家庭成員」。目前的個人藥盒會保持開啟。':isDemo()?'隱藏後會自動切換至「'+esc(person.name)+'」的個人藥盒。':'隱藏後，家庭成員清單只會顯示個人藥盒。'
+ modal('示範藥盒管理',`<div class="stack pd-sheet">
+  <div class="pd-rows"><div class="pd-line"><span>${ic('Sparkles',21)}</span><div class="grow"><strong>小晴的示範藥盒</strong><small>模擬時間 12:30，沒有定時通知</small></div></div></div>
+  <div class="row">${ic(hidden?'EyeOff':'Eye',21)}<b>${hidden?'已隱藏':'顯示於家庭成員清單'}</b></div>
+  <p>${hint}</p>
+  ${!person?button('person',ic('UserRoundPlus')+'建立個人藥盒','primary full'):hidden?button('showdemo',ic('Eye')+'復原示範藥盒','primary full'):button('hidedemo',ic('EyeOff')+'隱藏示範藥盒','primary full')}
+  <div class="sep"></div>
+  <h3>示範資料</h3>
+  <small>小晴的練習紀錄會在重新開啟時重設。也可以現在恢復範例內容，個人資料與顯示設定都會保留。</small>
+  ${button('resetdemo',ic('RotateCcw',19)+'重設示範資料','sub full')}
+  ${button('settings','返回設定與資料備份','plain full')}
+ </div>`,'compact')
+}
+async function setDemoHidden(hidden){
+ if(!store.people.length)return manageDemo()
+ const switching=hidden&&isDemo()
+ store.prefs.hideDemo=hidden
+ if(switching)store.active=demoReturn().id
+ if(!await persist(false))return
+ if(switching)navigate('home')
+ else{closeModal();render()}
+ if(hidden)toast(switching?'已隱藏小晴，切換至「'+profile.name+'」':'已隱藏小晴的示範藥盒')
+ else family()
+}
+function resetSample(){
+ const s=today()
+ demo=SmartCare.demo(Rx.demo(sample(s),s),s)
+}
 function readDb(){return new Promise((ok,no)=>{
  const r=db.transaction('local').objectStore('local').get('family')
- r.onsuccess=()=>{const data=r.result;if(data)data.prefs={...defaults(),...Rx.presets,...data.prefs};ok(data)};r.onerror=()=>no(r.error)
+ r.onsuccess=()=>{const data=r.result;if(data)data.prefs={...defaults(),...Rx.presets,...data.prefs};ok(data?normalizeMembers(data):data)};r.onerror=()=>no(r.error)
 })}
 function writeDb(data){return new Promise((ok,no)=>{
  const tx=db.transaction('local','readwrite'),st=tx.objectStore('local'),check=st.get('family')
@@ -22,7 +84,7 @@ async function persist(sync=true){
  saving=true
  try{
    if(volatile)throw Error('no db')
-   const data=structuredClone(store)
+   const data=normalizeMembers(structuredClone(store))
    for(const p of data.people){
      for(const map of [p.fired,p.defer])for(const key of Object.keys(map))if(map[key]<Date.now()-2*86400000)delete map[key]
    }
@@ -42,14 +104,15 @@ function settings(){
  modal('設定與資料備份',`<div class="stack">${button('senior',ic('Heart')+(simpleMode()?'切回一般模式':'開啟長輩模式'),'sub full')}
  <small>長輩模式會放大按鈕、依時段整理用藥，並在記為已服用前再次確認。此模式套用於整台裝置。</small>
  ${simpleMode()?'':check('large','放大文字',prefs().large)}
- ${button('family',ic('Users')+'管理家庭成員','sub full')}${button('scFamily',ic('CalendarHeart')+'家人照護與跨裝置分享','sub full')}<div class="sep"></div>
+ ${button('family',ic('Users')+'管理家庭成員','sub full')}${button('demoManage',ic('Sparkles')+'示範藥盒管理','sub full')}
+ ${button('scFamily',ic('CalendarHeart')+'家人照護與跨裝置分享','sub full')}<div class="sep"></div>
  <h3>${ic('HardDriveDownload')}裝置備份</h3>
  ${Mobile.backupLine()}
  <p>用藥、健康紀錄、相片與關懷提醒保存在此裝置。照護卡需手動分享，不會自動同步。清除網站資料或移除 App 前請先備份。</p>
  <small>備份含所有正式成員、相片與紀錄。設定密碼後以密碼加密，請自行保管密碼。</small>
  ${button('export',ic('Download')+'匯出備份','primary full','',!store.people.length)}
  ${button('import',ic('Upload')+'匯入備份','sub full')}
- <div class="sep"></div><small>藥時光 PillDay 2.3.0 · 個人用藥紀錄工具<br>請以藥袋與醫囑為準，不確定時請向醫師或藥師確認。未確認不代表未服用。</small></div>`,'compact')
+ <div class="sep"></div><small>藥時光 PillDay 2.3.1 · 個人用藥紀錄工具<br>請以藥袋與醫囑為準，不確定時請向醫師或藥師確認。未確認不代表未服用。</small></div>`,'compact')
 }
 async function download(content,name,type){
  try{
@@ -91,7 +154,7 @@ function valid(data){
  const med=m=>validInventory(m)&&effectsOK(m)&&id(m.id)&&typeof m.name==='string'&&Object.hasOwn(kinds,m.kind)&&Object.hasOwn(modes,m.mode)&&dt(m.begin)&&(!m.end||dt(m.end))&&[m.hour,m.gap,m.on,m.off].every(pos)&&Array.isArray(m.days)&&m.slots.length&&m.slots.every(sl=>time(sl.t)&&Number.isFinite(sl.dose)&&sl.dose>0&&times.includes(sl.when))
  if(data?.format!=='PillDay-1'||!Array.isArray(data.people)||!data.people.length||!data.prefs)return false
  if(['on','vibrate','private','large','notify'].some(k=>typeof data.prefs[k]!=='boolean')||!['chime','silent','beep'].includes(data.prefs.sound))return false
- if(['refill','voice','sayNames','senior'].some(k=>data.prefs[k]!==undefined&&typeof data.prefs[k]!=='boolean'))return false
+ if(['refill','voice','sayNames','senior','hideDemo','demoChoiceOffered'].some(k=>data.prefs[k]!==undefined&&typeof data.prefs[k]!=='boolean'))return false
  if(data.prefs.rate!==undefined&&![0.75,0.9,1,1.15].includes(data.prefs.rate))return false
  if(data.prefs.refillTime!==undefined&&!time(data.prefs.refillTime))return false
  const debitOK=e=>!e.stockUse||(e.status==='taken'&&Number.isFinite(e.amount)&&e.amount>0&&id(e.stockUse.id)&&Number.isFinite(e.stockUse.used)&&e.stockUse.used>=0&&e.stockUse.used<=roundQty(e.amount))
@@ -133,10 +196,36 @@ async function act(cmd){
  case 'family':family();break
  case 'start':store.people.length?family():personForm();break
  case 'person':personForm(k);break
- case 'switch':store.active=k;if(await persist())navigate('home');break
- case 'resetdemo':demo=SmartCare.demo(Rx.demo(sample(today()),today()),today());store.active='demo';if(await persist())navigate('home');break
- case 'deleteperson':confirmUI('刪除家庭成員？','將刪除「'+esc(store.people.find(p=>p.id===k)?.name)+'」的全部藥物與服藥紀錄。刪除後只能從舊備份還原。','delperson:'+k,'確認刪除',true);break
- case 'delperson':store.people=store.people.filter(p=>p.id!==k);if(store.active===k)store.active=store.people[0]?.id||'demo';if(await persist())navigate('home');break
+ case 'switch':{
+  if(k==='demo'){
+   if(store.prefs.hideDemo)return family()
+   if(!isDemo())store.demoReturnId=profile.id
+  }else if(!store.people.some(p=>p.id===k))return family()
+  store.active=k
+  if(await persist())navigate('home')
+  break
+ }
+ case 'demoManage':return manageDemo()
+ case 'hidedemo':return setDemoHidden(true)
+ case 'showdemo':return setDemoHidden(false)
+ case 'resetdemo':return confirmUI('重設小晴的示範資料？','小晴的練習內容將恢復為原始範例。個人藥盒、提醒與顯示設定都不會改變。','resetSample','確認重設')
+ case 'resetSample':{
+  resetSample()
+  if(isDemo())navigate('home')
+  else{closeModal();render()}
+  toast('已重設小晴的示範資料')
+  break
+ }
+ case 'deleteperson':confirmUI('刪除家庭成員？','將刪除「'+esc(store.people.find(p=>p.id===k)?.name)+'」的全部藥物與服藥紀錄。刪除後只能從舊備份還原。'+(store.people.length===1?'這是最後一個個人藥盒，刪除後會重新顯示小晴的示範藥盒。':''),'delperson:'+k,'確認刪除',true);break
+ case 'delperson':{
+  if(!store.people.some(p=>p.id===k))return
+  store.people=store.people.filter(p=>p.id!==k)
+  if(await persist()){
+   if(!store.people.length)resetSample()
+   navigate('home')
+  }
+  break
+ }
  case 'date':screenDay=k;month=k.slice(0,7);filter='all';render();if(innerWidth<=800&&page==='records')$('.left').scrollIntoView({block:'start'});break
  case 'today':screenDay=today();month=screenDay.slice(0,7);filter='all';render();break
  case 'chooseDay':modal('選擇日期',`<form id="dayForm" class="stack">${field('日期',input('date',screenDay,'type="date" min="1900-01-01" max="2200-12-31" required'))}${saveBtn('查看時程')}</form>`,'compact');break
@@ -230,9 +319,13 @@ document.addEventListener('submit',async ev=>{
  if(f.id==='personForm'){
   const name=val('name').trim(),color=+val('color'),old=store.people.find(p=>p.id===f.dataset.id)
   if(!name||store.people.some(p=>p.name===name&&p!==old))return formError('請輸入不重複的成員名稱')
+  const first=!old&&addPersonal(newPerson(name,color))
   if(old)Object.assign(old,{name,color})
-  else{let p=newPerson(name,color);store.people.push(p);store.active=p.id}
-  if(await persist()){navigate('home');toast(old?'已更新成員':'已建立 '+name+' 的藥盒')}
+  if(await persist()){
+   navigate('home')
+   if(first)askAboutDemo()
+   else toast(old?'已更新成員':'已建立 '+name+' 的藥盒')
+  }
  }
 })
 $('#modal').addEventListener('cancel',e=>{e.preventDefault();closeModal()})
@@ -251,7 +344,7 @@ function openNotification(info){
 }
 window.addEventListener('pillday-open',ev=>openNotification(ev.detail))
 async function boot(){
- demo=SmartCare.demo(Rx.demo(sample(today()),today()),today())
+ resetSample()
  try{
   db=await openDb();store=await readDb()||fresh()
  }catch{volatile=true;store=fresh();warn('無法使用本機儲存，請開啟瀏覽器的網站資料權限。此時請勿輸入個人資料。')}
@@ -260,7 +353,7 @@ async function boot(){
   channel.onmessage=async ev=>{
    if(ev.data<=store.rev||saving||!db)return
    const data=await readDb();if(data.rev<=store.rev)return
-   if($('#modal').open){if(JSON.stringify(data.familyAlarms)!==JSON.stringify(store.familyAlarms)||data.active!==store.active||JSON.stringify(data.people.map(p=>[p.id,p.name,p.logs,p.meds,p.rx,p.pharmacies,p.pastStock,p.health]))!==JSON.stringify(store.people.map(p=>[p.id,p.name,p.logs,p.meds,p.rx,p.pharmacies,p.pastStock,p.health]))){warn('其他分頁已變更紀錄。請關閉此視窗並重新整理，避免覆蓋。');return}}
+   if($('#modal').open){if(JSON.stringify(data.familyAlarms)!==JSON.stringify(store.familyAlarms)||data.active!==store.active||data.prefs.hideDemo!==store.prefs.hideDemo||JSON.stringify(data.people.map(p=>[p.id,p.name,p.logs,p.meds,p.rx,p.pharmacies,p.pastStock,p.health]))!==JSON.stringify(store.people.map(p=>[p.id,p.name,p.logs,p.meds,p.rx,p.pharmacies,p.pastStock,p.health]))){warn('其他分頁已變更紀錄。請關閉此視窗並重新整理，避免覆蓋。');return}}
    store=data;render()
   }
  }

@@ -1,7 +1,7 @@
 'use strict'
 // Device preferences are local to this installation. No health records in the PWA cache.
 const Mobile=(()=>{
- const VERSION='2.3.0',key='pillday.device.v1',periods=[0,7,14,30],ranges=[7,14,30]
+ const VERSION='2.3.1',key='pillday.device.v1',periods=[0,7,14,30],ranges=[7,14,30]
  const platform=(ua,touch=0)=>/iPhone|iPad|iPod/i.test(ua)||(/Macintosh/i.test(ua)&&touch>1)?'iOS':/Android/i.test(ua)?'Android':'電腦'
  const device=()=>platform(navigator.userAgent,navigator.maxTouchPoints)
  const standalone=()=>!!(native||navigator.standalone||window.matchMedia?.('(display-mode: standalone)').matches)
