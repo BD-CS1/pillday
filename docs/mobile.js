@@ -88,15 +88,16 @@ const Mobile=(()=>{
   <small>加入主畫面不會啟用背景鬧鐘。建議先匯出備份，從新圖示開啟後確認成員與紀錄。</small>`
  }
  function deviceBody(){
-  const a=audit
+  const a=audit,pending=!!swReg?.waiting
+  const title=pending?'更新已下載':latest&&latest!=='新版本'?'發現新版 '+latest:'版本 '+VERSION
   return `<div class="pd-cover"><div><small>藥時光 · V${VERSION}</small><h3>${device()} · ${native?'手機版':standalone()?'主畫面版':'瀏覽器版'}</h3><small>${navigator.onLine?'裝置已連網':'目前離線'}</small></div><div class="pd-phone" aria-hidden="true"><img src="brand.svg" alt=""><i></i><i></i></div></div>
   ${steps()}${native?'':`<div class="sep"></div><h3>離線與版本</h3>
   <div class="pd-rows" role="status">
-  ${row('Database','藥盒與介面',error||(a?(a.app?'缺少 '+a.app+' 個檔案':'介面檔案已齊全'):'尚未完成快取檢查'),error||a?.app?'warn':'')}
-  ${row('Camera','拍照辨識',a?(a.ocr?'還缺 '+a.ocr+' 個檔案，可先手動輸入':'辨識工具與語言檔已備妥'):'需先連網下載辨識工具',a?.ocr?'warn':'')}
-  ${row('RotateCcw',latest?'發現新版 '+latest:'版本 '+VERSION,working?'正在檢查，請稍候…':message||'可連網檢查更新')}
+  ${row('Database','藥盒與介面',pending?'等待啟用，重新開啟後會再次檢查。':error||(a?(a.app?'缺少 '+a.app+' 個檔案':'介面檔案已齊全'):'尚未完成快取檢查'),!pending&&(error||a?.app)?'warn':'')}
+  ${row('Camera','拍照辨識',pending?'啟用後會檢查辨識工具與語言檔。':a?(a.ocr?'還缺 '+a.ocr+' 個檔案，可先手動輸入':'辨識工具與語言檔已備妥'):'需先連網下載辨識工具',!pending&&a?.ocr?'warn':'')}
+  ${row('RotateCcw',title,pending?'請先儲存各分頁的編輯內容，再更新並重新開啟。':working?'正在檢查，請稍候…':message||'可連網檢查更新')}
   </div>
-  ${latest?btn('update','更新並重新開啟','primary full',working):''}
+  ${latest?btn('update','更新並重新開啟','primary full',working&&!pending):''}
   ${btn('audit','檢查離線與更新','sub full',working)}
   ${!latest&&(error||a?.app||a?.ocr)?btn('repair','補下載缺少的檔案','sub full',working):''}
   <small>離線檢查只涵蓋應用程式檔案。清除網站資料會移除藥盒，請另外保存加密備份。</small>`}`
@@ -224,7 +225,7 @@ const Mobile=(()=>{
  function track(){
   const sw=swReg?.installing
   if(sw)sw.addEventListener('statechange',()=>{
-   if(sw.state==='installed')waiting()
+   if(sw.state==='installed')setTimeout(waiting,0)
    if(sw.state==='activated'&&!working&&!approved)verify(false,false)
    if(sw.state==='redundant'){message='更新下載未完成，請重新檢查';refresh()}
   })
@@ -258,6 +259,7 @@ const Mobile=(()=>{
     }
    }
    waiting()
+   if(swReg.waiting)return
    const worker=swReg.active
    if(!worker||worker.state!=='activated'){
     audit=null;error='正在準備離線檔案，請稍後再檢查。';return
@@ -272,9 +274,10 @@ const Mobile=(()=>{
   return !saving&&!editing&&!runningAlert&&!downloadBusy&&!$('#modal form')&&!document.hidden
  }
  async function apply(){
-  if(!safeToReload()||working||!latest||approved)return
+  if(!safeToReload()||(working&&!swReg?.waiting)||!latest||approved)return
   if(swReg?.installing){message='更新仍在下載，請稍後再試。';refresh();return}
   if(!swReg?.waiting){
+   if(activated){location.reload();return}
    if(!navigator.onLine){message='尚未下載新版，請先連網。';refresh();return}
    if(swReg?.active&&navigator.serviceWorker.controller){
     try{
@@ -303,7 +306,8 @@ const Mobile=(()=>{
    navigator.serviceWorker.addEventListener('controllerchange',()=>{
     if(approved&&safeToReload())return location.reload()
     approved=false
-    if(!working)verify(false,false)
+    if(latest){activated=true;message='版本已切換，請重新開啟。';refresh()}
+    else if(!working)verify(false,false)
    })
    swReg=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'})
    swReg.addEventListener('updatefound',track);track()

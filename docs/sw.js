@@ -2,7 +2,7 @@
 const VERSION='2.3.0'
 const SCOPE=self.registration.scope
 const PREFIX='pillday-web:'+SCOPE+':'
-const CACHE=PREFIX+VERSION
+const CACHE=PREFIX+VERSION+'-2'
 const ASSETS=['./','./index.html','./manifest.webmanifest','./brand.svg','./meadow.webp','./icon-192.png','./icon-512.png','./style.css','./rx.css','./long.css','./smart.css','./mobile.css','./icons.js','./core.js','./care.js','./rx.js','./rx-core.js','./long-core.js','./visit.js','./long.js','./app.js','./forms.js','./alarms.js','./smart-core.js','./smart.js','./scan.js','./family-core.js','./family.js','./mobile.js','./actions.js']
 const OCR=['tesseract.min.js','worker.min.js','tesseract-core-lstm.wasm.js','chi_tra.traineddata','eng.traineddata'].map(f=>'./ocr/'+f)
 const full=path=>new URL(path,SCOPE).href
