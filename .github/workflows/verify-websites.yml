@@ -40,7 +40,7 @@ jobs:
           from time import sleep
           from urllib.parse import quote
           from urllib.request import Request, urlopen
-          import os
+          import os, re
 
           root = Path("docs")
           files = {}
@@ -52,6 +52,23 @@ jobs:
           assert {"index.html","sw.js","actions.js","ocr/chi_tra.traineddata"} <= files.keys()
           sites = ("https://bd-cs1.github.io/pillday/", "https://pillday-home.bd-one.chatgpt.site/")
           print(f"{len(files)} files per site. Commit {os.environ['GITHUB_SHA']}")
+
+          def verify_entry(expected, body):
+              # The host can insert its own elements and a changing CSP nonce.
+              # Every original app element must still appear unchanged and in order.
+              clean = re.sub(rb"""\snonce=(?:"[^"]*"|'[^']*')""", b"", body)
+              parts = re.split(rb"(?<=>)\s*(?=<)", expected.strip())
+              cursor = 0
+              for i, item in enumerate(parts):
+                  match = clean.find(item, cursor)
+                  if match < 0:
+                      return f"app HTML element {i+1} missing or changed"
+                  cursor = match + len(item)
+              # A new application script, stylesheet or image must be versioned too.
+              local = rb"""(?:src|href)=["']((?![a-z]+:|/)[^"']+)["']"""
+              if re.findall(local, expected) != re.findall(local, clean):
+                  return "changed local asset references"
+              return None
 
           def check(job):
               site, name = job
@@ -65,6 +82,8 @@ jobs:
                       body = response.read(len(expected) + 131072)
                   if body == expected:
                       return None
+                  if name == "index.html" and site == sites[1]:
+                      return verify_entry(expected, body)
                   return "different bytes (" + str(len(body)) + " vs " + str(len(expected)) + ", sha256 " + sha256(body).hexdigest()[:12] + ")"
               except Exception as exc:
                   return str(exc)[:100]
