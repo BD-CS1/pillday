@@ -1,0 +1,71 @@
+.scBar,.scMember,.scIntro,.scSeg,.scCheck label,.scScan summary{display:flex;align-items:center;gap:9px}
+.scBar{justify-content:flex-end;margin:-14px 0 10px;flex-wrap:wrap}
+.scBar button,.scRow .plain{min-height:40px;font-size:1rem}
+.scEntry{color:var(--dark);background:linear-gradient(110deg,#e7f7f1,#f5fbf8);border-color:#cceadf}
+.scIcon{background:#fff;color:var(--green);width:44px;height:44px;border-radius:14px;display:grid;place-items:center;flex:none}
+.scEntry small{color:#39695f}
+.scLink{font-size:.95rem;color:var(--green);font-weight:700}
+.scMember{flex-wrap:wrap}
+.scMember .avatar{width:35px;height:35px;font-size:1rem}
+.scMember small{margin-left:auto}
+.scTabs,.scValues,.scTools{display:grid;gap:9px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.scTools{grid-template-columns:repeat(2,minmax(0,1fr))}
+.scTools>*{text-align:center;white-space:normal;min-height:46px;min-width:0}
+.scTabs button{border:1px solid var(--line);color:var(--muted);flex-direction:column;gap:6px;min-height:76px;padding:9px 5px;border-radius:16px;font-weight:650}
+.scTabs button[aria-pressed=true]{background:#e5f6ef;border-color:#71bba6;color:#046d58}
+.scTabs button:nth-child(2) svg{color:#486daf}
+.scTabs button:nth-child(3) svg{color:#aa641c}
+.scTabs button:last-child svg{color:#875582}
+.scSeg{gap:2px;border-radius:14px;background:#eef4f1;padding:4px;flex-wrap:wrap}
+.scSeg button{font-size:.95rem;padding:6px 13px;min-height:39px;border-radius:11px;color:var(--muted)}
+.scSeg button[aria-pressed=true]{color:var(--green);background:white;box-shadow:0 1px 5px #15352f13;font-weight:700}
+.scControls{gap:10px}
+.scGraph{border-radius:18px;padding:16px 20px;background:linear-gradient(140deg,#f1fbf7,#f2f8fc);border:1px solid #d7ebe5}
+.scGraph b,.scGraph strong{color:var(--dark)}
+.scGraph strong{display:block;font-size:1.3rem;margin-top:9px}
+.scGraph svg{display:block;width:100%;max-height:188px;margin:3px 0}
+.scGraph span{color:#345999}
+.scGraph small{font-size:.9rem}
+.scValues{grid-template-columns:repeat(auto-fit,minmax(min(147px,100%),1fr))}
+.scRow{padding:10px 0 15px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.scRow p,.scIntro p{font-size:1rem;line-height:1.65;white-space:pre-wrap;margin:5px 0 0}
+.scRow b{font-size:1.04rem}
+.scRow small,.scCheck small,.scScan small{font-size:.94rem}
+.scBlank{color:var(--muted);text-align:center;padding:22px 12px;border-radius:16px;background:#f4f8f6;margin-top:8px}
+.scIntro{align-items:flex-start;padding:15px 16px;background:#eef8f3;border:1px solid #daeee4;color:var(--dark);border-radius:16px}
+.scIntro svg{flex:none;margin-top:3px}
+.scScan{padding:0 14px;border:1px solid #cce8dc;border-radius:16px;background:#f3faf6}
+.scScan summary{min-height:52px;color:var(--dark);font-weight:700;cursor:pointer;list-style:none}
+.scScan summary::-webkit-details-marker{display:none}
+.scScan summary:after{content:'展開';margin-left:auto;color:var(--green);font-size:.91rem}
+.scScan[open] summary:after{content:'收合'}
+.scScan>div{padding-bottom:14px}
+.scScan img{max-height:300px;width:100%;object-fit:contain;border-radius:9px}
+.scScan textarea{min-height:96px}
+.scCheck{display:grid;gap:6px}
+.scCheck label{min-height:36px;font-weight:650;cursor:pointer}
+.scCheck input[type=checkbox]{appearance:auto;width:23px;height:23px;accent-color:var(--green)}
+#scRead input[type=file]{font-size:1rem;max-width:100%;overflow:hidden}
+#scReview:empty{display:none}
+.scHub button,.scTools button{overflow-wrap:anywhere}
+.senior .scSeg button,.senior .scRow button{min-height:48px}
+@media(max-width:570px){
+ .scControls>.primary,.scControls .scSeg{width:100%}
+ .scSeg button{padding:6px;flex:1}
+ .scBar{justify-content:space-around;gap:3px}
+ .scGraph{padding:13px}
+ .scTabs{gap:5px}.scTabs button{font-size:.95rem;padding:8px 1px;gap:5px}
+ .scGraph strong{font-size:1.14rem}
+ .scTools>*{padding-inline:8px}
+ .scScan{padding-inline:10px}
+ .scLink{display:none}
+ .scValues{grid-template-columns:1fr 1fr}.scValues>:last-child{grid-column:1/-1}
+ .senior .scTabs{grid-template-columns:1fr 1fr}.senior .scTabs button{flex-direction:row;min-height:56px}
+ .senior .scTools,.senior .scValues{grid-template-columns:1fr}
+}
+@media(max-width:390px){
+ .scTools,.scValues{grid-template-columns:1fr}.scTabs{grid-template-columns:1fr 1fr}
+ .scTabs button{flex-direction:row;min-height:52px}
+ .scMember small{margin-left:0}
+ .scSeg button{font-size:.91rem;padding:6px 3px}
+}

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">藥時光</string>
+    <string name="title_activity_main">藥時光</string>
+    <string name="package_name">tw.pillday.family</string>
+    <string name="custom_url_scheme">tw.pillday.family</string>
+</resources>

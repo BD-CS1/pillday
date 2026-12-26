@@ -1,0 +1,17 @@
+{
+  "appId": "tw.pillday.family",
+  "appName": "藥時光",
+  "webDir": "www",
+  "backgroundColor": "#f6f8f5",
+  "ios": {
+    "contentInset": "never"
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "presentationOptions": []
+    }
+  }
+}
