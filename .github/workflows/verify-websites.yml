@@ -1,0 +1,93 @@
+name: Verify both PillDay websites
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - '.github/workflows/verify-websites.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: pillday-public-verification
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    if: github.repository == 'BD-CS1/pillday' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    env:
+      TZ: Asia/Taipei
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Run medication, care and reminder tests
+        run: node --test tests/*.test.cjs
+      - name: Compare public files on GitHub Pages and ChatGPT Sites with this commit
+        shell: bash
+        run: |
+          python3 -u - <<'PY'
+          from concurrent.futures import ThreadPoolExecutor
+          from hashlib import sha256
+          from pathlib import Path
+          from time import sleep
+          from urllib.parse import quote
+          from urllib.request import Request, urlopen
+          import os
+
+          root = Path("docs")
+          files = {}
+          for p in sorted(root.rglob("*")):
+              if p.is_symlink():
+                  raise SystemExit("Symlink in release")
+              if p.is_file() and p != root / ".nojekyll":
+                  files[p.relative_to(root).as_posix()] = p.read_bytes()
+          assert {"index.html","sw.js","actions.js","ocr/chi_tra.traineddata"} <= files.keys()
+          sites = ("https://bd-cs1.github.io/pillday/", "https://pillday-home.bd-one.chatgpt.site/")
+          print(f"{len(files)} files per site. Commit {os.environ['GITHUB_SHA']}")
+
+          def check(job):
+              site, name = job
+              expected = files[name]
+              url = site + ("" if name == "index.html" else quote(name))
+              try:
+                  req = Request(url, headers={"Cache-Control":"no-cache", "Accept-Encoding":"identity"})
+                  with urlopen(req, timeout=15) as response:
+                      if response.geturl() != url or response.status != 200:
+                          return "unexpected redirect or HTTP status"
+                      body = response.read(len(expected) + 131072)
+                  if body == expected:
+                      return None
+                  return "different bytes (" + str(len(body)) + " vs " + str(len(expected)) + ", sha256 " + sha256(body).hexdigest()[:12] + ")"
+              except Exception as exc:
+                  return str(exc)[:100]
+
+          # Wait for both deployments. Recheck the complete release after any retry.
+          all_jobs = [(s,n) for s in sites for n in files]
+          todo = all_jobs
+          for attempt in range(10):
+              with ThreadPoolExecutor(5) as pool:
+                  failed = {j:err for j,err in zip(todo,pool.map(check,todo)) if err}
+              if not failed and len(todo) < len(all_jobs):
+                  todo = all_jobs
+                  with ThreadPoolExecutor(5) as pool:
+                      failed = {j:err for j,err in zip(todo,pool.map(check,todo)) if err}
+              if not failed:
+                  for site in sites:
+                      print(f"Verified {len(files)} files at {site}")
+                  break
+              print(f"Attempt {attempt+1}: {len(failed)} pending")
+              for (site,name),error in list(failed.items())[:6]:
+                  print(site + name, error)
+              if attempt == 9:
+                  raise SystemExit("Public releases do not match. Check both deployments and rerun this workflow.")
+              todo = list(failed)
+              sleep(25)
+          PY
