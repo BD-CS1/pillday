@@ -38,6 +38,7 @@ function render(){
  if(simpleMode()&&page==='home'&&screenDay!==today())page='records'
  shell()
  $('#main').innerHTML=({home,box,records,alerts:alertsPage}[page])()
+ Mobile.mount()
  if(page==='home'&&screenDay===today()){
    const target=$('.senior-home > :is(.biggroup,.clear-now)')||$('.big-banner')||$('.layout .left .low-mobile')
    target?.insertAdjacentHTML('afterend',rxHome())
