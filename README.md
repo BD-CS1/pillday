@@ -2,7 +2,7 @@
 
 繁體中文的個人與家庭用藥紀錄工具。可先用「小晴」示範藥盒體驗，免註冊。
 
-[ChatGPT 網站](https://pillday-home.bd-one.chatgpt.site/) · [GitHub Pages](https://bd-cs1.github.io/pillday/) · [使用與開發手冊](GUIDE.md) · [版本紀錄](CHANGELOG.md)
+[ChatGPT 網站](https://pillday-home.bd-one.chatgpt.site/) · [GitHub Pages](https://bd-cs1.github.io/pillday/) · [使用與開發手冊](GUIDE.md) · [版本紀錄](CHANGELOG.md) · [正式版本與原始碼下載](https://github.com/BD-CS1/pillday/releases)
 
 兩個公開網址提供相同版本，各自獨立運作。請固定使用其中一個網址記錄用藥。兩站的個人資料和提醒設定分開保存，如需更換，請先匯出加密備份，並留意還原會取代目標端資料。請避免兩站同時開啟提醒。
 
@@ -34,10 +34,18 @@
 
 功能升級、介面優化及錯誤修正均以同一份 `docs/` 為準。每次改版都要在同一輪發布中完成兩站部署，保留各自原址與本機資料。
 
-1. 在同一份原始碼修改並測試，更新版本與離線快取。提交後記下 Git 提交編號。
+1. 完成程式修改，同步更新 `docs/mobile.js` 和 `docs/sw.js` 的 `VERSION`、離線快取及 `CHANGELOG.md`。執行 `npm test`，確認通過後記下正式提交編號。
 2. GitHub Pages 由 `main` 的 `/docs` 建置。用原 ChatGPT 網站專案的同步工具將同一提交的網頁檔案放入 `dist/`，核對後發布到既有專案，保留原本的公開設定。
 3. [雙站一致性檢查](https://github.com/BD-CS1/pillday/actions/workflows/verify-websites.yml) 在網頁內容推送到 `main` 時啟動，也能手動重跑。它會執行測試、逐項核對兩站的首頁內容及檔案，沒有部署權限。
-4. 如任一站未更新，請補發相同版本並重跑檢查。兩站都通過後才確認完成。僅在 GitHub 編輯或推送不會直接更新 ChatGPT 網站。
+4. 如任一站未更新，請補發相同版本並重跑檢查。兩站都通過後，繼續完成下列發布步驟。僅在 GitHub 編輯或推送不會直接更新 ChatGPT 網站。
+
+### GitHub Releases
+
+每次正式版（含修正版）都要完成以下步驟。日常開發提交和單純的文件修訂不另發版。
+
+1. 在兩站通過驗證後，記下 GitHub 正式提交的完整 SHA 和驗證連結。以該提交建立 `vX.Y.Z` 標籤，例如 `v2.3.1`。補登歷史版本時要選擇當時的正式提交。若同名標籤已存在，先核對指向，發現不符時保留原標籤並查明原因。
+2. 在 [GitHub Releases](https://github.com/BD-CS1/pillday/releases) 發布「藥時光 PillDay vX.Y.Z｜更新主題」。以繁體中文說明功能、操作路徑、更新方式、資料相容性和已知限制，附兩站網址、本版變更紀錄、版本差異和驗證連結。區分網頁／PWA 原始碼與實際提供的原生安裝檔。
+3. 只將最新穩定版標為 Latest。確認 Release 已公開、標籤指向上述提交、Assets 提供 ZIP 和 tar.gz 原始碼，且 [最新版本](https://github.com/BD-CS1/pillday/releases/latest) 指向正確版本。記錄版本、提交、兩站驗證結果與 Release 網址，完成後再宣布發布。
 
 ## 開發
 
