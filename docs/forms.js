@@ -9,7 +9,7 @@ const colorPicker=(name,value)=>`<div class="swatches">${colors.map((c,i)=>`<lab
 const val=name=>$('#modal form')?.elements.namedItem(name)?.value
 function formError(t){let e=$('.formerr');if(!e)return toast(t);e.textContent=t;e.scrollIntoView({block:'nearest'})}
 function family(){
- const members=[...store.people,demo]
+ const members=store.prefs.hideDemo?store.people:[...store.people,demo]
  modal('家庭成員',`<div class="stack"><small>各成員的藥盒和紀錄分開存放在這台裝置。</small>${members.map(p=>`<div class="spread member">${button('switch:'+p.id,badge(p)+esc(p.name)+(p.id==='demo'?'<span class="tag warm">示範</span>':'')+(profile.id===p.id?ic('Check') :''),'person')}${p.id!=='demo'?button('person:'+p.id,ic('Pencil',18),'iconbtn','編輯 '+p.name):button('resetdemo','重設','plain')}</div>`).join('')}${button('person',ic('UserRoundPlus')+'新增家庭成員','sub full')}</div>`,'compact')
 }
 function personForm(id){
@@ -100,9 +100,11 @@ async function saveMed(f){
  const duplicate=[...store.people,demo].find(x=>x.id===draftTarget)?.meds.find(x=>x.id!==m.id&&x.name===m.name&&x.strength===m.strength&&!x.paused)
  if(duplicate)return formError('已有同名、同規格藥物。請編輯原藥物或補上不同規格，以免重複提醒。')
  try{saveStockFields(m,f)}catch(err){return formError(err.message)}
+ let first=false
  if(draftTarget==='create'){
    const user=newPerson('我')
-   store.people.push(user);draftTarget=user.id
+   first=addPersonal(user)
+   draftTarget=user.id
  }
  const target=draftTarget==='demo'?demo:store.people.find(x=>x.id===draftTarget)
  if(!target)return formError('請再確認一遍家庭成員')
@@ -118,7 +120,8 @@ async function saveMed(f){
  store.active=target.id
  if(await persist()){
   navigate(editingId||m.begin>today()||m.mode==='prn'||!slotsFor(m,today()).length?'box':'home')
-  toast(editingId?'已儲存變更':'已加入 '+target.name+' 的藥盒')
+  if(first)askAboutDemo()
+  else toast(editingId?'已儲存變更':'已加入 '+target.name+' 的藥盒')
  }
 }
 function removeDefer(p,id){for(const k of Object.keys(p.defer))if(k.startsWith(id+'_'))delete p.defer[k]}
