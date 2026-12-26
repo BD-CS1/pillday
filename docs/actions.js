@@ -44,11 +44,12 @@ function settings(){
  ${simpleMode()?'':check('large','放大文字',prefs().large)}
  ${button('family',ic('Users')+'管理家庭成員','sub full')}${button('scFamily',ic('CalendarHeart')+'家人照護與跨裝置分享','sub full')}<div class="sep"></div>
  <h3>${ic('HardDriveDownload')}裝置備份</h3>
+ ${Mobile.backupLine()}
  <p>用藥、健康紀錄、相片與關懷提醒保存在此裝置。照護卡需手動分享，不會自動同步。清除網站資料或移除 App 前請先備份。</p>
  <small>備份含所有正式成員、相片與紀錄。設定密碼後以密碼加密，請自行保管密碼。</small>
  ${button('export',ic('Download')+'匯出備份','primary full','',!store.people.length)}
  ${button('import',ic('Upload')+'匯入備份','sub full')}
- <div class="sep"></div><small>藥時光 PillDay 2.2 · 個人用藥紀錄工具<br>請以藥袋與醫囑為準，不確定時請向醫師或藥師確認。未確認不代表未服用。</small></div>`,'compact')
+ <div class="sep"></div><small>藥時光 PillDay 2.3.0 · 個人用藥紀錄工具<br>請以藥袋與醫囑為準，不確定時請向醫師或藥師確認。未確認不代表未服用。</small></div>`,'compact')
 }
 async function download(content,name,type){
  try{
@@ -73,8 +74,8 @@ async function unlockBackup(mode){
   if(out){
    const raw=new TextEncoder().encode(JSON.stringify(store))
    const sealed=await crypto.subtle.encrypt({name:'AES-GCM',iv},dk,raw)
-   await download(JSON.stringify({format:'PillDay.enc1',salt:encode(salt),iv:encode(iv),data:encode(new Uint8Array(sealed))}),'PillDay-'+today()+'.json','application/json')
-   closeModal()
+   const requested=await download(JSON.stringify({format:'PillDay.enc1',salt:encode(salt),iv:encode(iv),data:encode(new Uint8Array(sealed))}),'PillDay-'+today()+'.json','application/json')
+   if(requested)Mobile.confirmBackup();else formError('未匯出，請檢查下載或分享權限')
   }else{
    const data=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv},dk,decode(restoreData.data))))
    if(!valid(data))return formError('備份內容不完整')
@@ -111,6 +112,7 @@ async function importBackup(f){
 async function act(cmd){
  if(saving)return
  const [a,k,x]=cmd.split(':'),med=()=>profile.meds.find(m=>m.id===k)
+ if(a==='mobile')return Mobile.act(k,x)
  if(a.startsWith('scan'))return scanAction(a)
  if(a.startsWith('sc'))return smartAct(a,k)
  if(a.startsWith('rx'))return rxAct(a,k,x)
@@ -170,7 +172,7 @@ async function act(cmd){
  case 'ringdefer':{const items=runningAlert.items;stopRing();await deferItems(items,prefs().snooze);break}
  case 'install':if(installEvent){await installEvent.prompt();installEvent=null;render()}break
  case 'exact':await native.exact();syncMobile();break
- case 'ics':{const g=reminderItems([profile],today(),31,{...prefs(),repeat:0},Date.now()).filter(g=>g.at<Date.now()+30*86400000);if(!g.length)return toast('未來 30 天沒有符合的提醒');await download(ics(g),'PillDay-'+today()+'.ics','text/calendar;charset=utf-8');break}
+ case 'ics':return Mobile.act('calendar')
  case 'export':passForm('export');break
  case 'import':$('#import').value='';$('#import').click();break
  case 'restore':{
@@ -178,7 +180,7 @@ async function act(cmd){
   freshData.rev=store.rev;freshData.active=freshData.people[0].id
   freshData.prefs={...defaults(),...Rx.presets,...freshData.prefs,on:false,notify:false}
   for(const p of freshData.people){p.fired={};p.defer={}}
-  store=freshData;restoreData=null;if(await persist()){navigate('home');toast('已還原，請重新設定提醒')}break
+  store=freshData;restoreData=null;if(await persist()){Mobile.afterRestore();navigate('home');toast('已還原，請重新設定提醒')}break
  }
  }
 }

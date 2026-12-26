@@ -3,7 +3,7 @@ const native=window.PillNative
 let ctx,ringTimer,lastBeat=Date.now()-61000,runningAlert=null,testing=false,swReg,waitingAlarm=[],syncQueue=Promise.resolve(),nativeState='尚未排程',installEvent
 function alertsPage(){
  const a=prefs()
- return `<div class="pagetitle spread"><h1>提醒設定</h1>${button('test',ic('Volume2')+'測試提醒','sub')}</div><div class="layout"><section class="panel padded stack">
+ return `<div class="pagetitle spread"><h1>提醒設定</h1>${button('test',ic('Volume2')+'測試提醒','sub')}</div>${Mobile.hub()}<div class="layout"><section class="panel padded stack">
  <div class="row"><span class="tile sand">${ic('BellRing',22)}</span><div><h3>用藥提醒</h3><small>這台裝置上的所有成員共用，示範藥盒除外。</small></div></div>
  ${check('on',native?'開啟本機通知':'開啟網頁鬧鐘',a.on)}
  <div class="note">${native?`<strong id="nativeState">${esc(nativeState)}</strong><br>本機通知依裝置權限與音量設定送達。請定期開啟以更新最近 48 則排程。`:'網頁開啟且在前景時可響鈴。鎖定螢幕、切到背景或關閉頁面後可能無法提醒，請另設手機鬧鐘。'}</div>
@@ -14,12 +14,7 @@ function alertsPage(){
  ${field('未確認時重複提醒',select('repeat',{'0':'不重複','5':'每 5 分鐘','10':'每 10 分鐘','15':'每 15 分鐘','30':'每 30 分鐘'},String(a.repeat)))}${a.repeat?field('最多追加提醒',select('maxRepeat',{'1':'1 次','2':'2 次','3':'3 次'},String(a.maxRepeat))):''}</div>
  ${check('vibrate','前景震動（支援的裝置）',a.vibrate)}
  <small>設定會自動儲存。略過、已服或不確定的紀錄不會再次響鈴。延後不會改動用藥計畫。</small>
- ${rxSettings()}<div class="sep"></div>${button('scFamily',ic('CalendarHeart')+'家人關懷提醒','sub full')}<small>可開啟家人分享的加密照護卡，加入或移除關懷提醒。</small></section><aside>${careSettings()}<section class="panel padded stack"><h3>${ic('CalendarPlus')}匯出行事曆提醒</h3>
- <p>將未來 30 天的排程加入手機或電腦行事曆，以「請確認用藥紀錄」顯示，不含姓名及藥名。</p>
- <div class="hint">${ic('UserRound',17)}${isDemo()?'請先切換到個人藥盒':esc(profile.name)}</div>
- ${isDemo()?button('family','切換成員','sub'):button('ics',ic('Download',17)+'匯出 .ics','primary')}
- <small>需自行匯入並檢查行事曆通知。匯出後不會同步變更，重新匯入前請先移除舊行程。</small></section>
- <section class="panel padded stack"><h3>${ic('Smartphone')}加入主畫面</h3><p>${native?'目前為手機 App 版本。':'在 iPhone 使用 Safari 的分享選單，或在 Android 瀏覽器選單中選擇「加入主畫面」。'}</p>${installEvent?button('install','安裝到裝置','sub'):''}${!native?'<small id="offlinestate">'+(swReg?.active?'離線快取已啟用':'離線快取尚未確認')+'</small>':''}</section></aside></div>`
+ ${rxSettings()}<div class="sep"></div>${button('scFamily',ic('CalendarHeart')+'家人關懷提醒','sub full')}<small>可開啟家人分享的加密照護卡，加入或移除關懷提醒。</small></section><aside>${careSettings()}${Mobile.calendarPanel()}</aside></div>`
 }
 window.addEventListener('pointerdown',()=>{if(store&&prefs().on)unlock()},{passive:true})
 function unlock(){
@@ -155,9 +150,6 @@ async function tick(){
   for(const g of familyDue)showAlarm(g)
  }
 }
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e})
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e;Mobile.refresh()})
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();syncMobile()}else if(reading)cancelVoice()})
-async function setupOffline(){
- if(native||!('serviceWorker' in navigator))return
- try{swReg=await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready;if($('#offlinestate'))$('#offlinestate').textContent='離線快取已啟用'}catch{}
-}
+async function setupOffline(){await Mobile.setup()}
